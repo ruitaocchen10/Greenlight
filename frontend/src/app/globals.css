@@ -2,18 +2,32 @@
 
 @theme {
   --font-sans: var(--font-hanken-grotesk), sans-serif;
-  --color-ink: #1e1e2a;
-  --color-muted: #5f606d;
-  --color-line: #e2e3eb;
-  /** The sidebar, a shade off the page. */
-  --color-canvas: #fafbfc;
+  --color-ink: #14213d;
+  --color-muted: #4c5b78;
+  --color-line: #c6d2e5;
+  /** Behind everything. Cards and fields sit on it in white. */
+  --color-page: #e4ebf5;
+  --color-navy: #16294d;
+  /** A shade off white, for quiet parts of a card. */
+  --color-canvas: #f2f6fc;
   /** Quiet buttons and the current item. */
-  --color-fill: #eff0f5;
-  --color-accent: #5266eb;
-  --color-accent-deep: #4051c4;
-  --color-tint: #eef0fd;
+  --color-fill: #d6e0ef;
+  --color-accent: #1f5fd0;
+  --color-accent-deep: #184ba6;
+  --color-tint: #cbdcf9;
   --color-good: #036e43;
-  --color-warn: #9a4a00;
+  --color-warn: #8f4400;
+}
+
+/* The sidebar is dark, so the same color names take values that read on navy. */
+.on-navy {
+  --color-ink: #eef3fb;
+  --color-muted: #a9b9d6;
+  --color-line: #34507f;
+  --color-fill: #26406f;
+  --color-accent: #8fb4ff;
+  background: var(--color-navy);
+  color: var(--color-ink);
 }
 
 body {
@@ -34,4 +48,78 @@ summary {
 /* The message box draws its focus ring around the whole composer instead. */
 #message:focus-visible {
   outline: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  a,
+  label,
+  summary {
+    transition: color 150ms, background-color 150ms, border-color 150ms;
+  }
+
+  /* New things in the chat settle into place. A .cascade does it one child after another. */
+  .rise,
+  .cascade > * {
+    animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+  .cascade > :nth-child(2) {
+    animation-delay: 70ms;
+  }
+  .cascade > :nth-child(3) {
+    animation-delay: 140ms;
+  }
+  .cascade > :nth-child(n + 4) {
+    animation-delay: 210ms;
+  }
+
+  /* For text that changes in place. */
+  .fade {
+    animation: fade 250ms ease-out backwards;
+  }
+
+  /* Work in progress: dots that swell in turn, and a light that passes over the words. */
+  .wave {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: wave 1.6s ease-in-out infinite;
+  }
+  .sheen {
+    background: linear-gradient(100deg, currentColor 40%, #7ba6f0 50%, currentColor 60%) 100% 0 / 250% 100%;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: sheen 2.4s linear infinite;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes wave {
+  0%,
+  70%,
+  to {
+    opacity: 0.2;
+    transform: scale(0.7);
+  }
+  30% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes sheen {
+  to {
+    background-position: 0 0;
+  }
 }

@@ -18,7 +18,7 @@ export function Sidebar() {
   return (
     <nav
       aria-label="Main"
-      className="flex shrink-0 items-center justify-between border-b border-line bg-canvas px-4 py-2.5 md:w-60 md:flex-col md:items-stretch md:justify-start md:border-r md:border-b-0 md:px-2.5 md:py-4"
+      className="on-navy flex shrink-0 items-center justify-between px-4 py-2.5 md:w-60 md:flex-col md:items-stretch md:justify-start md:px-2.5 md:py-4"
     >
       <Link href="/" className="text-lg font-medium md:px-2 md:pb-4">
         Permit Path

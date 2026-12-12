@@ -335,13 +335,14 @@ export async function takeTurn(id: string) {
       if (event.type === "error") throw new Error(event.error);
       if (event.type === "reply") {
         replied = true;
+        // Together, so the reply takes the place of the activity list in one paint.
         update(id, (p) => ({ messages: [...p.messages, fillAddress(event.message, p.address.label)] }));
+        setWork(id, undefined);
+        setActivities(id, []);
       }
     });
     if (!current()) return;
     if (!replied) throw new Error("The reply was cut off. Try it again.");
-    setWork(id, undefined);
-    setActivities(id, []);
   } catch (error) {
     if (!current()) return;
     setWork(id, { error: messageOf(error) });

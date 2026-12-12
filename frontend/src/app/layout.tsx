@@ -15,8 +15,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={text.variable}>
-      <body className="flex h-dvh flex-col bg-white md:flex-row">
-        <Suspense fallback={<div className="h-14 shrink-0 border-b border-line bg-canvas md:h-auto md:w-60 md:border-r md:border-b-0" />}>
+      <body className="flex h-dvh flex-col bg-page md:flex-row">
+        <Suspense fallback={<div className="on-navy h-14 shrink-0 md:h-auto md:w-60" />}>
           <Sidebar />
         </Suspense>
         <div className="min-h-0 min-w-0 flex-1">{children}</div>

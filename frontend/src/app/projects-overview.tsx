@@ -21,7 +21,7 @@ export function ProjectsOverview() {
 
   return (
     <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
-      <section className="rounded-xl border border-line p-5">
+      <section className="rounded-xl border border-line bg-white p-5">
         <h2 className="text-lg font-medium">Next up</h2>
         {next.length ? (
           <ul className="mt-3 space-y-4">
@@ -52,7 +52,7 @@ export function ProjectsOverview() {
           </p>
         )}
       </section>
-      <section className="rounded-xl border border-line p-5">
+      <section className="rounded-xl border border-line bg-white p-5">
         <h2 className="text-lg font-medium">Your projects</h2>
         <ul className="mt-2">
           {projects.map((p) => {

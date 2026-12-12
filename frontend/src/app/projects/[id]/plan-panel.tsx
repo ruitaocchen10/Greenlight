@@ -25,7 +25,7 @@ const QUESTIONS: [SlotKey, string, IconType][] = [
   ["contact", "Who do you call?", LuPhone],
 ];
 
-const card = "rounded-xl border border-line";
+const card = "rounded-xl border border-line bg-white";
 
 export function PlanPanel(props: { project: Project; working: boolean; onAsk: (request: string) => void }) {
   const { project, working, onAsk } = props;
@@ -45,7 +45,7 @@ export function PlanPanel(props: { project: Project; working: boolean; onAsk: (r
         </h2>
         {steps.length > 0 && (
           <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-fill">
-            <div className="h-full rounded-full bg-accent" style={{ width: `${(done / steps.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out motion-reduce:transition-none" style={{ width: `${(done / steps.length) * 100}%` }} />
           </div>
         )}
         {steps.length > 0 ? (
@@ -148,7 +148,7 @@ function StepCard(props: {
   const help = helpWith(step);
   const action = step.action ?? help;
   return (
-    <li className={`rounded-xl border p-4 ${next ? "border-accent bg-tint" : step.done ? "border-line bg-canvas" : "border-line"}`}>
+    <li className={`rounded-xl border p-4 transition-colors duration-300 motion-reduce:transition-none ${next ? "border-accent bg-tint" : step.done ? "border-line bg-canvas" : "border-line bg-white"}`}>
       <label className="flex cursor-pointer gap-3">
         <input
           type="checkbox"

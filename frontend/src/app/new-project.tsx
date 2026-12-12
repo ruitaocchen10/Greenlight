@@ -33,7 +33,7 @@ export function NewProject() {
 
   return (
     <form onSubmit={start} className="mt-6">
-      <div className="rounded-xl border border-line p-5">
+      <div className="rounded-xl border border-line bg-white p-5">
         <label htmlFor="description" className="sr-only">
           What do you want to build?
         </label>

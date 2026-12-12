@@ -3,10 +3,22 @@ import { z } from "zod";
 
 type ServerKey = "ANTHROPIC_API_KEY" | "TAVILY_API_KEY";
 
-/** Validates the body, runs the handler, and turns failures into a message the homeowner can act on. */
+/** Turns a failure into a message the homeowner can act on. */
+export function describeError(error: unknown): { error: string; status: number } {
+  console.error(error);
+  if (error instanceof Anthropic.AuthenticationError) {
+    return { error: "The Claude API key is missing or wrong.", status: 500 };
+  }
+  if (error instanceof Anthropic.RateLimitError) {
+    return { error: "Too many requests right now. Wait a minute and try again.", status: 429 };
+  }
+  return { error: "This step failed. Try it again.", status: 502 };
+}
+
+/** Validates the body and checks keys. The handler may return a Response itself, to stream. */
 export function jsonRoute<T extends z.ZodType>(
   schema: T,
-  handler: (input: z.infer<T>) => Promise<unknown>,
+  handler: (input: z.infer<T>, request: Request) => Promise<unknown>,
   requiredKeys: ServerKey[] = [],
 ) {
   return async (request: Request): Promise<Response> => {
@@ -20,16 +32,11 @@ export function jsonRoute<T extends z.ZodType>(
       );
     }
     try {
-      return Response.json(await handler(body.data));
+      const result = await handler(body.data, request);
+      return result instanceof Response ? result : Response.json(result);
     } catch (error) {
-      console.error(error);
-      if (error instanceof Anthropic.AuthenticationError) {
-        return Response.json({ error: "The Claude API key is missing or wrong." }, { status: 500 });
-      }
-      if (error instanceof Anthropic.RateLimitError) {
-        return Response.json({ error: "Too many requests right now. Wait a minute and try again." }, { status: 429 });
-      }
-      return Response.json({ error: "This step failed. Try it again." }, { status: 502 });
+      const { status, ...message } = describeError(error);
+      return Response.json(message, { status });
     }
   };
 }

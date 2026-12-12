@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { MdPlace } from "react-icons/md";
 import type { AddressSuggestion } from "@/lib/types";
 import { post } from "./post";
 
@@ -51,31 +52,43 @@ export function AddressField(props: {
     onSelect({ ...s, typed: text });
   }
 
+  const open = suggestions.length > 0 && !selected;
   return (
-    <div>
-      <label htmlFor="address" className="mb-2 block font-bold">
-        Where are you building?
-      </label>
-      <input
-        id="address"
-        value={text}
-        onChange={(e) => change(e.target.value)}
-        autoComplete="off"
-        placeholder="Street address"
-        className="w-full rounded-md border-2 border-ink bg-white px-4 py-3 placeholder:text-muted"
-      />
-      {suggestions.length > 0 && !selected && (
-        <ul aria-label="Matching addresses" className="mt-1 rounded-md border border-line bg-white">
+    <div className="relative min-w-0 flex-1">
+      <div className="flex items-center gap-1">
+        <MdPlace aria-hidden className="shrink-0 text-2xl text-sunset" />
+        <label htmlFor="address" className="sr-only">
+          Project address
+        </label>
+        <input
+          id="address"
+          value={text}
+          onChange={(e) => change(e.target.value)}
+          autoComplete="off"
+          placeholder="Street address"
+          aria-describedby="address-status"
+          className="w-full min-w-0 rounded-md bg-transparent px-2 py-2 text-lg placeholder:text-muted"
+        />
+      </div>
+      {open && (
+        <ul
+          aria-label="Matching addresses"
+          className="absolute inset-x-0 top-full z-10 mt-2 max-h-72 overflow-y-auto rounded-2xl bg-white p-1.5 shadow-xl"
+        >
           {suggestions.map((s) => (
-            <li key={s.id} className="border-b border-line last:border-0">
-              <button type="button" onClick={() => choose(s)} className="w-full px-4 py-3 text-left hover:bg-road">
+            <li key={s.id}>
+              <button
+                type="button"
+                onClick={() => choose(s)}
+                className="w-full rounded-xl px-4 py-2.5 text-left hover:bg-blush"
+              >
                 {s.label}
               </button>
             </li>
           ))}
         </ul>
       )}
-      <p role="status" className="mt-1 min-h-6 text-base text-muted">
+      <p id="address-status" role="status" className="text-sm text-muted empty:hidden">
         {status}
       </p>
     </div>

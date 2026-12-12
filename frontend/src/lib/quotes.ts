@@ -1,5 +1,8 @@
 import type { Evidence, Page } from "./types.ts";
 
+/** Real tags only. A bare "<" in "decks < 30 inches" must not swallow the text after it. */
+const HTML_TAG = /<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?\/?>/gi;
+
 /**
  * Reduces text to its exact words and numbers. Formatting and punctuation differences don't
  * fail a real quote, but any changed, missing or added word or digit does.
@@ -7,8 +10,8 @@ import type { Evidence, Page } from "./types.ts";
 export function normalize(text: string): string {
   return text
     .normalize("NFKC")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, " $1 ")
+    .replace(HTML_TAG, " ")
     .replace(/&amp;/g, "&")
     .replace(/[‘’']/g, "")
     .replace(/(\d),(?=\d{3})/g, "$1")
@@ -20,13 +23,17 @@ export function normalize(text: string): string {
 
 const MIN_QUOTE_LENGTH = 12;
 
-/** Returns the evidence only if the quote really appears on the cited page. */
+/**
+ * Returns evidence only if the quote really appears on one of the official pages. A real quote
+ * credited to the wrong page is linked to the page it actually came from.
+ */
 export function verifyQuote(quote: string, pageId: number, pages: Page[]): Evidence | null {
-  const page = pages.find((p) => p.id === pageId);
   const needle = normalize(quote);
-  if (!page || needle.length < MIN_QUOTE_LENGTH) return null;
-  if (!` ${normalize(page.text)} `.includes(` ${needle} `)) return null;
-  const shown = quote.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<[^>]+>/g, "").replace(/[*_`#|]/g, " ").replace(/\s+/g, " ").trim();
+  if (needle.length < MIN_QUOTE_LENGTH) return null;
+  const citedFirst = [...pages].sort((a, b) => Number(b.id === pageId) - Number(a.id === pageId));
+  const page = citedFirst.find((p) => ` ${normalize(p.text)} `.includes(` ${needle} `));
+  if (!page) return null;
+  const shown = quote.replace(/!?\[([^\]]*)\]\([^)]*\)/g, " $1 ").replace(HTML_TAG, "").replace(/[*_`#|]/g, " ").replace(/\s+/g, " ").trim();
   return { quote: shown, url: page.url, title: page.title };
 }
 

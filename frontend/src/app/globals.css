@@ -1,25 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-overpass), sans-serif;
-  --color-sign: #006149;
-  --color-sign-deep: #004a38;
-  --color-ink: #14251e;
-  --color-muted: #53645c;
-  --color-line: #cbd5d0;
-  --color-road: #eef2f0;
-  --color-caution: #ffcd1f;
+  --font-sans: var(--font-red-hat-text), sans-serif;
+  --font-display: var(--font-red-hat-display), sans-serif;
+  /* Taken from the photo: the sunset, the bare lumber and the ground in shadow. */
+  --color-sunset: #a8412f;
+  --color-sunset-deep: #8a3224;
+  --color-blush: #f7e1d8;
+  --color-lumber: #f3c98b;
+  --color-sage: #bfe0b4;
+  --color-ink: #251c1b;
+  --color-muted: #66575a;
+  --color-line: #e2d6d2;
+  --color-shade: #1b1514;
 }
 
 body {
-  background: white;
   color: var(--color-ink);
-  font-size: 1.125rem;
   line-height: 1.5;
 }
 
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
 :focus-visible {
-  outline: 3px solid var(--color-caution);
+  outline: 3px solid var(--color-lumber);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-shade);
+}
+
+/* The message box draws its focus ring around the whole composer instead. */
+#message:focus-visible {
+  outline: none;
+  box-shadow: none;
 }

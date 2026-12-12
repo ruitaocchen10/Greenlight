@@ -3,9 +3,9 @@ import { z } from "zod";
 import { askClaude } from "./claude.ts";
 import { excerpt } from "./excerpt.ts";
 import { knownDomain } from "./jurisdiction.ts";
-import { feeScheduleLinks, pageKey } from "./links.ts";
-import { PROJECTS } from "./projects.ts";
-import type { Jurisdiction, Page, ProjectType } from "./types.ts";
+import { feeScheduleLinks, pageKey, readableTitle } from "./links.ts";
+import { searchName } from "./projects.ts";
+import type { Jurisdiction, Page, ProjectType, Research } from "./types.ts";
 
 const MAX_PAGES = 10;
 const MAX_FEE_PAGES = 3;
@@ -40,12 +40,12 @@ async function findDomain(j: Jurisdiction): Promise<string | null> {
 }
 
 /** Live Tavily research limited to the Jurisdiction's own website. Municode is left out because Tavily gets an empty page from it. */
-export async function research(j: Jurisdiction, projectType: ProjectType): Promise<Page[]> {
+export async function research(j: Jurisdiction, projectType: ProjectType, description: string): Promise<Research> {
   const client = tavily();
   const domain = knownDomain(j) ?? (await findDomain(j));
-  if (!domain) return [];
+  if (!domain) return { domain: null, pages: [] };
 
-  const project = PROJECTS[projectType].searchName;
+  const project = searchName(projectType, description);
   const queries = [
     `${j.name} residential ${project} building permit requirements`,
     `${j.name} ${project} zoning rules height setback`,
@@ -74,12 +74,7 @@ export async function research(j: Jurisdiction, projectType: ProjectType): Promi
       }
     }
   }
-  if (!chosen.size) return [];
-
-  const extract = (urls: string[]) =>
-    client
-      .extract(urls, { extractDepth: "advanced", format: "markdown", timeout: 45 })
-      .then((r) => r.results.filter((page) => (page.rawContent?.trim().length ?? 0) >= MIN_PAGE_CHARS));
+  if (!chosen.size) return { domain, pages: [] };
 
   const found = await extract([...chosen.values()].map((hit) => hit.url.split("#")[0]));
   const feeUrls = new Map(
@@ -95,12 +90,43 @@ export async function research(j: Jurisdiction, projectType: ProjectType): Promi
       })
     : [];
 
-  const words = project.split(" ");
-  return [...found, ...feePages]
-    .map((r, i) => ({
-      id: i + 1,
-      url: r.url,
-      title: (chosen.get(pageKey(r.url))?.title || (feeUrls.has(pageKey(r.url)) ? "Fee schedule" : new URL(r.url).hostname)).slice(0, 300),
-      ...excerpt(r.rawContent, words),
-    }));
+  const pages = [...found, ...feePages].map((r, i) =>
+    toPage(
+      i + 1,
+      r,
+      chosen.get(pageKey(r.url))?.title ?? (feeUrls.has(pageKey(r.url)) ? "Fee schedule" : undefined),
+      project,
+    ),
+  );
+  return { domain, pages };
+}
+
+/** One more live search of the same official website, for a Follow-up. Returns only pages not read yet. */
+export async function searchOfficialSite(domain: string, query: string, known: Page[]): Promise<Page[]> {
+  const { results } = await tavily().search(query, {
+    includeDomains: [domain],
+    searchDepth: "advanced",
+    maxResults: 6,
+  });
+  const seen = new Set(known.map((p) => pageKey(p.url)));
+  const hits = new Map(
+    results
+      .filter((hit) => hostMatches(hit.url, domain) && !seen.has(pageKey(hit.url)))
+      .slice(0, 3)
+      .map((hit) => [pageKey(hit.url), hit]),
+  );
+  if (!hits.size) return [];
+  const found = await extract([...hits.values()].map((hit) => hit.url.split("#")[0]));
+  const nextId = Math.max(0, ...known.map((p) => p.id)) + 1;
+  return found.map((r, i) => toPage(nextId + i, r, hits.get(pageKey(r.url))?.title, query));
+}
+
+async function extract(urls: string[]) {
+  const { results } = await tavily().extract(urls, { extractDepth: "advanced", format: "markdown", timeout: 45 });
+  return results.filter((page) => (page.rawContent?.trim().length ?? 0) >= MIN_PAGE_CHARS);
+}
+
+function toPage(id: number, r: { url: string; rawContent: string }, title: string | undefined, topic: string): Page {
+  const words = topic.match(/[a-z]{4,}/gi) ?? ["permit"];
+  return { id, url: r.url, title: readableTitle(title, r.url), ...excerpt(r.rawContent, words) };
 }

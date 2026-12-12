@@ -54,9 +54,9 @@ export function AddressField(props: {
 
   const open = suggestions.length > 0 && !selected;
   return (
-    <div className="relative min-w-0 flex-1">
+    <div className="relative min-w-0 flex-1 max-sm:basis-full">
       <div className="flex items-center gap-1">
-        <MdPlace aria-hidden className="shrink-0 text-2xl text-sunset" />
+        <MdPlace aria-hidden className="shrink-0 text-xl text-muted" />
         <label htmlFor="address" className="sr-only">
           Project address
         </label>
@@ -73,14 +73,14 @@ export function AddressField(props: {
       {open && (
         <ul
           aria-label="Matching addresses"
-          className="absolute inset-x-0 top-full z-10 mt-2 max-h-72 overflow-y-auto rounded-2xl bg-white p-1.5 shadow-xl"
+          className="absolute inset-x-0 top-full z-10 mt-2 max-h-72 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-lg"
         >
           {suggestions.map((s) => (
             <li key={s.id}>
               <button
                 type="button"
                 onClick={() => choose(s)}
-                className="w-full rounded-xl px-4 py-2.5 text-left hover:bg-blush"
+                className="w-full rounded-md px-3 py-2 text-left hover:bg-fill"
               >
                 {s.label}
               </button>

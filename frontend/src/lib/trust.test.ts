@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { checkAction } from "./actions.ts";
+import { activityLog } from "./activity.ts";
 import { checkReply } from "./agent.ts";
 import { excerpt, MAX_PAGE_CHARS } from "./excerpt.ts";
 import { fromGeographies, knownDomain } from "./jurisdiction.ts";
 import { feeScheduleLinks, pageKey, readableTitle } from "./links.ts";
 import { detectType, scopeQuestions } from "./projects.ts";
 import { contactDetailsAppear, verifyQuote } from "./quotes.ts";
-import { checkSlot } from "./report.ts";
-import type { Page } from "./types.ts";
+import { checkSlot, slotUnderway } from "./report.ts";
+import type { Activity, Page } from "./types.ts";
 
 const pages: Page[] = [
   {
@@ -125,6 +127,7 @@ test("a chat reply drops facts and rule reasons whose quotes aren't real", () =>
           rule: { reason: "Low decks are exempt.", quote: "low decks are always exempt here", pageId: 1 },
         },
       ],
+      email: null,
     },
     pages,
   );
@@ -134,7 +137,7 @@ test("a chat reply drops facts and rule reasons whose quotes aren't real", () =>
 });
 
 test("a phone number in a chat message must be on an official page", () => {
-  const reply = (message: string) => checkReply({ message, facts: [], questions: [] }, pages).rejected.length;
+  const reply = (message: string) => checkReply({ message, facts: [], questions: [], email: null }, pages).rejected.length;
   assert.equal(reply("Call (404) 555-0100."), 0);
   assert.equal(reply("Call (404) 555-0199."), 1);
 });
@@ -147,4 +150,54 @@ test("the project type and known details come from the homeowner's words", () =>
     scopeQuestions("deck", "A 12 x 16 attached deck").map((q) => q.question),
     ["How high off the ground is it at its highest point?"],
   );
+});
+
+test("report progress follows the slot being written, not words inside an answer", () => {
+  assert.equal(slotUnderway(""), undefined);
+  assert.equal(slotUnderway('{"permits": {"headline": "You need'), "permits");
+  assert.equal(slotUnderway(JSON.stringify({ permits: { headline: 'The page says "cost": $50' } })), "permits");
+  assert.equal(slotUnderway('{"permits":{},"diy":{},"cost":{'), "cost");
+});
+
+test("work that fails is reported as failed, and the error still surfaces", async () => {
+  const seen: Activity[] = [];
+  const log = activityLog(({ activity }) => seen.push(activity));
+  await log.track("Reading", async () => 2, (n) => ({ text: `Read ${n}` }));
+  await assert.rejects(log.track("Searching", () => Promise.reject(new Error("down")), () => ({ text: "Searched" })));
+  assert.deepEqual(
+    seen.map((a) => [a.text, a.state]),
+    [["Reading", "active"], ["Read 2", "done"], ["Searching", "active"], ["Searching", "failed"]],
+  );
+  assert.equal(seen[0].id, seen[1].id);
+});
+
+test("a step's button only opens or calls what an official page gives", () => {
+  const linked: Page[] = [
+    { ...pages[0], text: `${pages[0].text}\n[Permit portal](https://aca.example.com/apply) [Our Facebook](https://facebook.com/x)` },
+  ];
+  const check = (kind: "open" | "call" | "ask", target: string) => checkAction({ kind, label: "Go", target }, linked);
+  assert.equal(check("open", "https://aca.example.com/apply")?.kind, "open");
+  assert.equal(check("open", "https://example.gov/decks")?.kind, "open");
+  assert.equal(check("open", "https://example.gov/made-up"), undefined);
+  assert.equal(check("open", "https://facebook.com/x"), undefined);
+  assert.equal(check("open", "javascript:alert(1)"), undefined);
+  assert.equal(check("call", "(404) 555-0100")?.label, "Call (404) 555-0100");
+  assert.equal(check("call", "(404) 555-0199"), undefined);
+  assert.equal(check("call", "the permit office"), undefined);
+  assert.equal(check("ask", "Email decks@example.gov"), undefined);
+  assert.equal(checkAction(null, linked), undefined);
+});
+
+test("an email draft goes only to an official address, and may carry the homeowner's own number", () => {
+  const reply = (to: string, body: string) =>
+    checkReply(
+      { message: "Here it is.", facts: [], questions: [], email: { to, subject: "Deck", body } },
+      pages,
+      "I'm on 404-555-0177",
+    );
+  assert.equal(reply("permits@example.gov", "Call me on 404-555-0177.").message.email?.to, "permits@example.gov");
+  assert.equal(reply("", "Hello").rejected.length, 0);
+  assert.equal(reply("permits@contractor.com", "Hello").message.email, undefined);
+  assert.equal(reply("the office", "Hello").message.email, undefined);
+  assert.equal(reply("permits@example.gov", "Your line 404-555-0199 is busy.").rejected.length, 1);
 });

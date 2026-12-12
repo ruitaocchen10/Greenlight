@@ -15,6 +15,30 @@ export function describeError(error: unknown): { error: string; status: number }
   return { error: "This step failed. Try it again.", status: 502 };
 }
 
+/** Streams one JSON event per line, so the homeowner can follow work that takes a while. */
+export function streamEvents<Event>(
+  request: Request,
+  run: (emit: (event: Event | { type: "error"; error: string }) => void) => Promise<void>,
+): Response {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const emit = (event: Event | { type: "error"; error: string }) => {
+        if (!request.signal.aborted) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      };
+      try {
+        await run(emit);
+      } catch (error) {
+        if (!request.signal.aborted) emit({ type: "error", error: describeError(error).error });
+      }
+      if (!request.signal.aborted) controller.close();
+    },
+  });
+  return new Response(stream, {
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
 /** Validates the body and checks keys. The handler may return a Response itself, to stream. */
 export function jsonRoute<T extends z.ZodType>(
   schema: T,

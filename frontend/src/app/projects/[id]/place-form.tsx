@@ -1,12 +1,12 @@
 import { govern, type Project } from "../../store";
 
-const field = "mt-1.5 w-full rounded-xl border border-ink/40 bg-white px-4 py-2.5 font-normal";
+const field = "mt-1.5 w-full rounded-md border border-muted/60 bg-white px-4 py-2.5 font-normal";
 
 export function PlaceForm(props: { project: Project; onDone: () => void; onCancel?: () => void }) {
   const { project, onDone, onCancel } = props;
   return (
     <form
-      className="max-w-xl space-y-6 overflow-y-auto p-6 sm:p-8"
+      className="max-w-xl space-y-6 overflow-y-auto p-4 sm:px-8"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -24,28 +24,28 @@ export function PlaceForm(props: { project: Project; onDone: () => void; onCance
       }}
     >
       <div>
-        <h2 className="font-display text-2xl font-semibold">{project.placeProblem ?? "Who governs your lot?"}</h2>
+        <h2 className="text-xl font-medium">{project.placeProblem ?? "Who governs your lot?"}</h2>
         <p className="mt-1">
           Look at your property tax bill. If it lists a city, choose that. If it lists only a county, your lot is
           unincorporated.
         </p>
       </div>
       <fieldset className="flex flex-wrap gap-x-6 gap-y-2">
-        <legend className="mb-2 font-semibold">Who taxes your property?</legend>
+        <legend className="mb-2 font-medium">Who taxes your property?</legend>
         <label className="flex items-center gap-2">
-          <input type="radio" name="kind" value="city" defaultChecked className="size-5 accent-sunset" />A city
+          <input type="radio" name="kind" value="city" defaultChecked className="size-5 accent-accent" />A city
         </label>
         <label className="flex items-center gap-2">
-          <input type="radio" name="kind" value="county" className="size-5 accent-sunset" />
+          <input type="radio" name="kind" value="county" className="size-5 accent-accent" />
           Only a county
         </label>
       </fieldset>
       <div className="flex gap-4">
-        <label className="flex-1 font-semibold">
+        <label className="flex-1 font-medium">
           City or county name
           <input name="place" required maxLength={80} className={field} />
         </label>
-        <label className="w-24 font-semibold">
+        <label className="w-24 font-medium">
           State
           <input
             name="state"
@@ -59,7 +59,7 @@ export function PlaceForm(props: { project: Project; onDone: () => void; onCance
         </label>
       </div>
       <div className="flex items-center gap-5">
-        <button className="rounded-full bg-sunset px-6 py-2.5 font-semibold text-white hover:bg-sunset-deep">
+        <button className="rounded-full bg-accent px-5 py-2 font-medium text-white hover:bg-accent-deep">
           Use this place
         </button>
         {onCancel && (

@@ -1,18 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: var(--font-red-hat-text), sans-serif;
-  --font-display: var(--font-red-hat-display), sans-serif;
-  /* Taken from the photo: the sunset, the bare lumber and the ground in shadow. */
-  --color-sunset: #a8412f;
-  --color-sunset-deep: #8a3224;
-  --color-blush: #f7e1d8;
-  --color-lumber: #f3c98b;
-  --color-sage: #bfe0b4;
-  --color-ink: #251c1b;
-  --color-muted: #66575a;
-  --color-line: #e2d6d2;
-  --color-shade: #1b1514;
+  --font-sans: var(--font-hanken-grotesk), sans-serif;
+  --color-ink: #1e1e2a;
+  --color-muted: #5f606d;
+  --color-line: #e2e3eb;
+  /** The sidebar, a shade off the page. */
+  --color-canvas: #fafbfc;
+  /** Quiet buttons and the current item. */
+  --color-fill: #eff0f5;
+  --color-accent: #5266eb;
+  --color-accent-deep: #4051c4;
+  --color-tint: #eef0fd;
+  --color-good: #036e43;
+  --color-warn: #9a4a00;
 }
 
 body {
@@ -26,13 +27,11 @@ summary {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-lumber);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-shade);
 }
 
 /* The message box draws its focus ring around the whole composer instead. */
 #message:focus-visible {
   outline: none;
-  box-shadow: none;
 }

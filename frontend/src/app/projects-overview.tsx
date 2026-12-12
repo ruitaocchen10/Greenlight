@@ -6,9 +6,9 @@ import { ProjectIcon } from "./project-icon";
 import { projectName, statusOf, toggleStep, useStore, type Status } from "./store";
 
 const TONES: Record<Status["tone"], string> = {
-  working: "bg-white text-ink",
-  waiting: "bg-lumber text-ink",
-  ready: "bg-sage text-ink",
+  working: "bg-tint text-accent-deep",
+  waiting: "bg-[#fdf0e1] text-warn",
+  ready: "bg-[#e5f4ec] text-good",
 };
 
 export function ProjectsOverview() {
@@ -20,9 +20,9 @@ export function ProjectsOverview() {
     .slice(0, 4);
 
   return (
-    <div className="mt-8 grid gap-3 rounded-[2rem] border border-white/60 bg-white/20 p-3 backdrop-blur-md md:grid-cols-2">
-      <section className="rounded-3xl bg-white/85 p-5">
-        <h2 className="font-display text-xl font-semibold">Next up</h2>
+    <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+      <section className="rounded-xl border border-line p-5">
+        <h2 className="text-lg font-medium">Next up</h2>
         {next.length ? (
           <ul className="mt-3 space-y-4">
             {next.map(({ project, index }) => (
@@ -32,7 +32,7 @@ export function ProjectsOverview() {
                     type="checkbox"
                     checked={false}
                     onChange={() => toggleStep(project.id, index)}
-                    className="mt-0.5 size-5 shrink-0 accent-sunset"
+                    className="mt-0.5 size-5 shrink-0 accent-accent"
                   />
                   <span>
                     {project.steps[index].text}
@@ -52,20 +52,20 @@ export function ProjectsOverview() {
           </p>
         )}
       </section>
-      <section className="rounded-3xl bg-shade p-5 text-white">
-        <h2 className="border-b border-white/20 pb-3 font-display text-xl font-semibold">Your projects</h2>
+      <section className="rounded-xl border border-line p-5">
+        <h2 className="text-lg font-medium">Your projects</h2>
         <ul className="mt-2">
           {projects.map((p) => {
             const status = statusOf(p, work[p.id]);
             return (
               <li key={p.id}>
-                <Link href={`/projects/${p.id}`} className="-mx-2 flex items-center gap-3 rounded-xl p-2 hover:bg-white/10">
-                  <ProjectIcon type={p.type} className="shrink-0 text-2xl text-lumber" />
+                <Link href={`/projects/${p.id}`} className="-mx-2 flex items-center gap-3 rounded-md p-2 hover:bg-fill">
+                  <ProjectIcon type={p.type} className="shrink-0 text-xl text-muted" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{projectName(p)}</span>
-                    <span className="block truncate text-sm text-white/70">{streetLine(p.address)}</span>
+                    <span className="block truncate">{projectName(p)}</span>
+                    <span className="block truncate text-sm text-muted">{streetLine(p.address)}</span>
                   </span>
-                  <span className={`shrink-0 rounded-full px-3 py-0.5 text-sm font-medium ${TONES[status.tone]}`}>
+                  <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-sm ${TONES[status.tone]}`}>
                     {status.label}
                   </span>
                 </Link>

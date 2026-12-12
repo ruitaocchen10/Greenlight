@@ -1,5 +1,6 @@
 import { tavily } from "@tavily/core";
 import { z } from "zod";
+import { count, type ActivityLog } from "./activity.ts";
 import { askClaude } from "./claude.ts";
 import { excerpt } from "./excerpt.ts";
 import { knownDomain } from "./jurisdiction.ts";
@@ -40,29 +41,56 @@ async function findDomain(j: Jurisdiction): Promise<string | null> {
 }
 
 /** Live Tavily research limited to the Jurisdiction's own website. Municode is left out because Tavily gets an empty page from it. */
-export async function research(j: Jurisdiction, projectType: ProjectType, description: string): Promise<Research> {
+export async function research(
+  j: Jurisdiction,
+  projectType: ProjectType,
+  description: string,
+  log: ActivityLog,
+): Promise<Research> {
   const client = tavily();
-  const domain = knownDomain(j) ?? (await findDomain(j));
+  const domain =
+    knownDomain(j) ??
+    (await log.track(
+      `Looking for ${j.name}'s official website`,
+      () => findDomain(j),
+      (found) => ({ text: found ? `Found the official website, ${found}` : "Couldn't identify an official website" }),
+    ));
   if (!domain) return { domain: null, pages: [] };
 
   const project = searchName(projectType, description);
-  const queries = [
-    `${j.name} residential ${project} building permit requirements`,
-    `${j.name} ${project} zoning rules height setback`,
-    `${j.name} homeowner doing own work permit affidavit contractor license`,
-    `${j.name} residential building permit fee schedule`,
-    `${j.name} building permit application submittal checklist site plan`,
-    `${j.name} building permits office contact phone email hours`,
-  ];
-  const searches = queries.map((q) =>
-    client
-      .search(q, { includeDomains: [domain], searchDepth: "advanced", maxResults: 5 })
-      .then((r) => r.results.filter((hit) => hostMatches(hit.url, domain))),
+  const queries = {
+    "permit rules": `${j.name} residential ${project} building permit requirements`,
+    "height and setback limits": `${j.name} ${project} zoning rules height setback`,
+    "doing the work yourself": `${j.name} homeowner doing own work permit affidavit contractor license`,
+    fees: `${j.name} residential building permit fee schedule`,
+    "what to submit": `${j.name} building permit application submittal checklist site plan`,
+    "who to call": `${j.name} building permits office contact phone email hours`,
+  };
+  const waiting = new Set(Object.keys(queries));
+  const stillSearching = () => `Looking up ${[...waiting].join(", ")}`;
+  const lists = await log.track(
+    `Searching ${domain}`,
+    async (update) => {
+      const searches = Object.entries(queries).map(([topic, q]) =>
+        client
+          .search(q, { includeDomains: [domain], searchDepth: "advanced", maxResults: 5 })
+          .then((r) => r.results.filter((hit) => hostMatches(hit.url, domain)))
+          .finally(() => {
+            waiting.delete(topic);
+            if (waiting.size) update(stillSearching());
+          }),
+      );
+      const settled = await Promise.allSettled<Hit[]>(searches);
+      const failures = settled.filter((s) => s.status === "rejected");
+      if (failures.length === settled.length) throw failures[0].reason;
+      return settled.map((s) => (s.status === "fulfilled" ? s.value : []));
+    },
+    (found) => {
+      const pages = new Set(found.flat().map((hit) => pageKey(hit.url))).size;
+      return { text: `Searched ${domain}`, detail: pages ? `Found ${count(pages, "page")}` : "Found nothing useful" };
+    },
+    stillSearching(),
   );
-  const settled = await Promise.allSettled<Hit[]>(searches);
-  const failures = settled.filter((s) => s.status === "rejected");
-  if (failures.length === settled.length) throw failures[0].reason;
-  const lists = settled.map((s) => (s.status === "fulfilled" ? s.value : []));
 
   // Take the best hit for each query in turn, so one topic can't crowd out the others.
   const chosen = new Map<string, Hit>();
@@ -76,7 +104,15 @@ export async function research(j: Jurisdiction, projectType: ProjectType, descri
   }
   if (!chosen.size) return { domain, pages: [] };
 
-  const found = await extract([...chosen.values()].map((hit) => hit.url.split("#")[0]));
+  const found = await log.track(
+    `Reading the ${chosen.size === 1 ? "best match" : `${chosen.size} best matches`}`,
+    () => extract([...chosen.values()].map((hit) => hit.url.split("#")[0])),
+    (read) => ({
+      text: `Read ${count(read.length, "page")}`,
+      detail: read.map((r) => shortTitle(chosen.get(pageKey(r.url))?.title, r.url)).join(", "),
+    }),
+    [...chosen.values()].map((hit) => shortTitle(hit.title, hit.url)).join(", "),
+  );
   const feeUrls = new Map(
     found
       .flatMap((page) => feeScheduleLinks(page.rawContent, page.url))
@@ -84,10 +120,16 @@ export async function research(j: Jurisdiction, projectType: ProjectType, descri
       .map((url) => [pageKey(url), url]),
   );
   const feePages = feeUrls.size
-    ? await extract([...feeUrls.values()].slice(0, MAX_FEE_PAGES)).catch((error) => {
-        console.error("Fee schedule could not be read", error);
-        return [];
-      })
+    ? await log
+        .track(
+          "Opening the fee schedule linked from those pages",
+          () => extract([...feeUrls.values()].slice(0, MAX_FEE_PAGES)),
+          (read) => ({ text: read.length ? "Read the fee schedule" : "Couldn't read the linked fee schedule" }),
+        )
+        .catch((error) => {
+          console.error("Fee schedule could not be read", error);
+          return [];
+        })
     : [];
 
   const pages = [...found, ...feePages].map((r, i) =>
@@ -120,6 +162,9 @@ export async function searchOfficialSite(domain: string, query: string, known: P
   const nextId = Math.max(0, ...known.map((p) => p.id)) + 1;
   return found.map((r, i) => toPage(nextId + i, r, hits.get(pageKey(r.url))?.title, query));
 }
+
+/** Without the site name that follows most titles, since we already say which site it is. */
+const shortTitle = (title: string | undefined, url: string) => readableTitle(title, url).split(" | ")[0];
 
 async function extract(urls: string[]) {
   const { results } = await tavily().extract(urls, { extractDepth: "advanced", format: "markdown", timeout: 45 });

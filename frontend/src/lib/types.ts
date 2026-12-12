@@ -72,7 +72,19 @@ export const reportSchema = z.object({
 });
 export type PermitReport = z.infer<typeof reportSchema>;
 
-export const stepSchema = z.object({ text: z.string().max(500), done: z.boolean() });
+/** A step's button. `target` is a URL to open, a number to call, or a request for the agent. */
+export const stepActionSchema = z.object({
+  kind: z.enum(["open", "call", "ask"]),
+  label: z.string().max(60),
+  target: z.string().max(2000),
+});
+export type StepAction = z.infer<typeof stepActionSchema>;
+
+export const stepSchema = z.object({
+  text: z.string().max(500),
+  done: z.boolean(),
+  action: stepActionSchema.optional(),
+});
 export type Step = z.infer<typeof stepSchema>;
 
 /** A Scope Question or Rule Question. Rule Questions say why they matter and where that comes from. */
@@ -85,6 +97,14 @@ export const questionSchema = z.object({
 });
 export type Question = z.infer<typeof questionSchema>;
 
+/** Outreach the homeowner can edit. Only they can send it. `to` is empty when no official page gives an address. */
+export const emailSchema = z.object({
+  to: z.string().max(320),
+  subject: z.string().max(300),
+  body: z.string().max(5000),
+});
+export type Email = z.infer<typeof emailSchema>;
+
 export const messageSchema = z.discriminatedUnion("role", [
   z.object({ role: z.literal("homeowner"), text: z.string().max(4000) }),
   z.object({
@@ -92,6 +112,7 @@ export const messageSchema = z.discriminatedUnion("role", [
     text: z.string(),
     facts: z.array(claimSchema),
     questions: z.array(questionSchema),
+    email: emailSchema.optional(),
   }),
 ]);
 export type Message = z.infer<typeof messageSchema>;
@@ -105,9 +126,18 @@ export const turnSchema = z.object({
 });
 export type Turn = z.infer<typeof turnSchema>;
 
+/** One piece of work, shown while it runs and replaced by its outcome. Later events with the same id update it. */
+export type Activity = { id: string; text: string; detail?: string; state: "active" | "done" | "failed" };
+
+/** Sent one per line while the first research runs. */
+export type ResearchEvent =
+  | { type: "activity"; activity: Activity }
+  | { type: "research"; research: Research }
+  | { type: "error"; error: string };
+
 /** Sent one per line while the agent works on a reply. */
 export type TurnEvent =
-  | { type: "activity"; text: string }
+  | { type: "activity"; activity: Activity }
   | { type: "pages"; pages: Page[] }
   | { type: "report"; report: PermitReport; steps: Step[] }
   | { type: "steps"; steps: Step[] }

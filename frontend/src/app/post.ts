@@ -18,7 +18,7 @@ export async function post<T>(path: string, body: unknown): Promise<T> {
 export async function postStream<Event>(
   path: string,
   body: unknown,
-  signal: AbortSignal,
+  signal: AbortSignal | undefined,
   onEvent: (event: Event) => void,
 ): Promise<void> {
   const res = await fetch(path, {

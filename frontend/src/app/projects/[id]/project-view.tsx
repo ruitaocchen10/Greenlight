@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LuPanelRightClose, LuPanelRightOpen } from "react-icons/lu";
 import { misleadingCity, placeName, streetLine } from "@/lib/place";
-import { projectName, resumeProject, useStore } from "../../store";
+import { projectName, resumeProject, sendMessage, togglePlan, useStore } from "../../store";
 import { Chat } from "./chat";
 import { PlaceForm } from "./place-form";
 import { PlanPanel } from "./plan-panel";
 
 export function ProjectView({ id }: { id: string }) {
-  const { loaded, projects, work } = useStore();
+  const { loaded, projects, work, activities, planOpen } = useStore();
   const project = projects.find((p) => p.id === id);
   const [correcting, setCorrecting] = useState(false);
   const [tab, setTab] = useState<"chat" | "plan">("chat");
@@ -20,8 +21,8 @@ export function ProjectView({ id }: { id: string }) {
 
   if (!project) {
     return loaded ? (
-      <main className="p-8 text-white">
-        <h1 className="font-display text-3xl font-semibold">This project isn&apos;t in this browser</h1>
+      <main className="p-8">
+        <h1 className="text-2xl">This project isn&apos;t in this browser</h1>
         <p className="mt-2">Projects are saved only in the browser you started them in.</p>
         <Link href="/" className="mt-4 inline-block underline underline-offset-4">
           Start a new project
@@ -33,49 +34,76 @@ export function ProjectView({ id }: { id: string }) {
   const { jurisdiction: j } = project;
   const mailing = j && misleadingCity(j, project.address);
   const askPlace = correcting || Boolean(project.placeProblem);
+  const done = project.steps.filter((s) => s.done).length;
+
+  function ask(request: string) {
+    setCorrecting(false);
+    setTab("chat");
+    sendMessage(id, request);
+  }
 
   return (
-    <main className="mx-auto flex h-full max-w-7xl flex-col gap-4 p-3 sm:p-5">
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-2 pt-2 text-white">
-        <div>
-          <h1 className="font-display text-2xl leading-tight font-semibold sm:text-3xl">
-            {projectName(project)} at {streetLine(project.address)}
-          </h1>
-          {j && (
-            <p className="mt-1 text-lg">
-              Governed by <strong>{placeName(j)}</strong>
-              {mailing && `, not ${mailing}`}
-              {!j.confirmed && " (not confirmed)"}
+    <main className="flex h-full flex-col lg:flex-row">
+      {/* On phones the header stays put while the tabs swap what is under it. */}
+      <section
+        aria-label="Chat"
+        className={`flex min-h-0 min-w-0 flex-col lg:flex-1 ${tab === "chat" ? "flex-1" : "shrink-0"}`}
+      >
+        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pt-4 pb-2 sm:px-8 sm:pt-6">
+          <div>
+            <h1 className="text-2xl leading-tight tracking-tight">
+              {projectName(project)} at {streetLine(project.address)}
+            </h1>
+            {j && (
+              <p className="mt-1 flex flex-wrap items-baseline gap-x-3 text-muted">
+                <span>
+                  Governed by <strong className="font-medium text-ink">{placeName(j)}</strong>
+                  {mailing && `, not ${mailing}`}
+                  {!j.confirmed && " (not confirmed)"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCorrecting(true);
+                    setTab("chat");
+                  }}
+                  className="text-accent-deep hover:underline"
+                >
+                  Not right?
+                </button>
+              </p>
+            )}
+          </div>
+          <div role="group" aria-label="Show" className="flex rounded-lg bg-fill p-1 lg:hidden">
+            {(["chat", "plan"] as const).map((t) => (
               <button
+                key={t}
                 type="button"
-                onClick={() => setCorrecting(true)}
-                className="ml-3 text-base underline underline-offset-4"
+                aria-pressed={tab === t}
+                onClick={() => setTab(t)}
+                className="rounded-md px-4 py-1 text-muted aria-pressed:bg-white aria-pressed:text-ink aria-pressed:shadow-sm"
               >
-                Not right?
+                {t === "chat" ? "Chat" : "Plan"}
               </button>
-            </p>
-          )}
-        </div>
-        <div role="group" aria-label="Show" className="flex rounded-full bg-black/40 p-1 lg:hidden">
-          {(["chat", "plan"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={tab === t}
-              onClick={() => setTab(t)}
-              className="rounded-full px-4 py-1 font-medium aria-pressed:bg-white aria-pressed:text-ink"
-            >
-              {t === "chat" ? "Chat" : "Plan"}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[1fr_25rem]">
-        <section
-          aria-label="Chat"
-          className={`min-h-0 flex-col overflow-hidden rounded-3xl bg-white/95 ${tab === "chat" ? "flex" : "hidden"} lg:flex`}
-        >
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-expanded={planOpen}
+            aria-controls="plan"
+            onClick={togglePlan}
+            className="hidden items-center gap-2 rounded-full bg-fill px-3.5 py-1.5 text-sm hover:bg-line lg:flex"
+          >
+            {planOpen ? <LuPanelRightClose aria-hidden className="text-lg" /> : <LuPanelRightOpen aria-hidden className="text-lg" />}
+            {planOpen ? "Hide plan" : "Show plan"}
+            {!planOpen && project.steps.length > 0 && (
+              <span className="text-muted">
+                {done} of {project.steps.length} done
+              </span>
+            )}
+          </button>
+        </header>
+        <div className={`min-h-0 flex-1 flex-col lg:flex ${tab === "chat" ? "flex" : "hidden"}`}>
           {askPlace ? (
             <PlaceForm
               project={project}
@@ -83,16 +111,17 @@ export function ProjectView({ id }: { id: string }) {
               onCancel={correcting ? () => setCorrecting(false) : undefined}
             />
           ) : (
-            <Chat project={project} work={work[id]} />
+            <Chat project={project} work={work[id]} activities={activities[id] ?? []} />
           )}
-        </section>
-        <section
-          aria-label="Plan"
-          className={`min-h-0 overflow-y-auto rounded-3xl bg-shade text-white ${tab === "plan" ? "block" : "hidden"} lg:block`}
-        >
-          <PlanPanel project={project} />
-        </section>
-      </div>
+        </div>
+      </section>
+      <section
+        id="plan"
+        aria-label="Plan and rules"
+        className={`min-h-0 flex-1 overflow-y-auto ${planOpen ? "lg:block" : "lg:hidden"} lg:w-88 lg:flex-none xl:w-105 ${tab === "plan" ? "block" : "hidden"}`}
+      >
+        <PlanPanel project={project} working={work[id] === "working"} onAsk={ask} />
+      </section>
     </main>
   );
 }

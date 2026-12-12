@@ -4,14 +4,18 @@ import { useSyncExternalStore } from "react";
 import { misleadingCity, placeName } from "@/lib/place";
 import { PROJECTS, scopeQuestions } from "@/lib/projects";
 import type {
+  Activity,
   AddressSuggestion,
   AgentMessage,
+  Email,
   Jurisdiction,
   Message,
   PermitReport,
   ProjectType,
   Research,
+  ResearchEvent,
   Step,
+  StepAction,
   Turn,
   TurnEvent,
 } from "@/lib/types";
@@ -33,11 +37,19 @@ export type Project = {
   messages: Message[];
 };
 
-/** What the agent is doing right now. Not saved, so a reload never shows work that has stopped. */
-type Work = { activity: string } | { error: string };
-type State = { loaded: boolean; projects: Project[]; work: Record<string, Work | undefined> };
+/** "working" while the homeowner waits on us. Research behind the Scope Questions doesn't count. */
+export type Work = "working" | { error: string };
+type State = {
+  loaded: boolean;
+  projects: Project[];
+  // Neither is saved, so a reload never shows work that has stopped.
+  work: Record<string, Work | undefined>;
+  activities: Record<string, Activity[] | undefined>;
+  /** Whether wide screens show the plan beside the chat. Phones use tabs instead. */
+  planOpen: boolean;
+};
 
-const EMPTY: State = { loaded: false, projects: [], work: {} };
+const EMPTY: State = { loaded: false, projects: [], work: {}, activities: {}, planOpen: true };
 let state = EMPTY;
 const listeners = new Set<() => void>();
 
@@ -108,6 +120,12 @@ function update(id: string, change: (project: Project) => Partial<Project>) {
 }
 
 const setWork = (id: string, work: Work | undefined) => set({ work: { ...state.work, [id]: work } });
+const setActivities = (id: string, list: Activity[]) => set({ activities: { ...state.activities, [id]: list } });
+function showActivity(id: string, activity: Activity) {
+  const list = state.activities[id] ?? [];
+  const known = list.some((a) => a.id === activity.id);
+  setActivities(id, known ? list.map((a) => (a.id === activity.id ? activity : a)) : [...list, activity]);
+}
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "This step failed. Try it again.");
 const say = (text: string, questions: AgentMessage["questions"] = []): AgentMessage => ({
   role: "agent",
@@ -162,7 +180,15 @@ export function resumeProject(id: string) {
 
 async function locate(id: string, sessionToken: string) {
   const { address } = find(id)!;
-  setWork(id, { activity: "Finding who governs this address" });
+  setWork(id, "working");
+  setActivities(id, [
+    {
+      id: "locate",
+      text: "Looking up your lot on the US Census boundary map",
+      detail: "To see which city or county governs it",
+      state: "active",
+    },
+  ]);
   let found: Jurisdiction | null = null;
   let problem = "We couldn't tell which city or county this address is in.";
   try {
@@ -175,6 +201,7 @@ async function locate(id: string, sessionToken: string) {
   }
   if (find(id)?.jurisdiction) return; // The homeowner told us first.
   setWork(id, undefined);
+  setActivities(id, []);
   if (found) govern(id, found);
   else update(id, () => ({ placeProblem: problem }));
 }
@@ -225,6 +252,7 @@ function stop(id: string) {
   running.delete(id);
   researching.delete(id);
   setWork(id, undefined);
+  setActivities(id, []);
 }
 
 function researchFor(id: string): Promise<Research> {
@@ -232,17 +260,29 @@ function researchFor(id: string): Promise<Research> {
   if (project.research) return Promise.resolve(project.research);
   const underway = researching.get(id);
   if (underway) return underway;
-  const request = post<Research>("/api/research", {
-    jurisdiction: project.jurisdiction,
-    projectType: project.type,
-    description: project.description,
-  });
+  const request = (async () => {
+    let research: Research | undefined;
+    await postStream<ResearchEvent>(
+      "/api/research",
+      { jurisdiction: project.jurisdiction, projectType: project.type, description: project.description },
+      undefined,
+      (event) => {
+        if (event.type === "activity" && researching.get(id) === request) showActivity(id, event.activity);
+        if (event.type === "error") throw new Error(event.error);
+        if (event.type === "research") research = event.research;
+      },
+    );
+    if (!research) throw new Error("The search was cut off. Try it again.");
+    return research;
+  })();
   researching.set(id, request);
   request
     .then((research) => {
       if (researching.get(id) === request) update(id, () => ({ research }));
     })
-    .catch(() => {})
+    .catch(() => {
+      if (researching.get(id) === request) setActivities(id, []);
+    })
     .finally(() => {
       if (researching.get(id) === request) researching.delete(id);
     });
@@ -250,8 +290,7 @@ function researchFor(id: string): Promise<Research> {
 }
 
 export function sendMessage(id: string, text: string) {
-  const work = state.work[id];
-  if (!text.trim() || (work && "activity" in work)) return;
+  if (!text.trim() || state.work[id] === "working") return;
   update(id, (p) => ({ messages: [...p.messages, { role: "homeowner", text: text.trim().slice(0, 4000) }] }));
   void takeTurn(id);
 }
@@ -266,7 +305,7 @@ export async function takeTurn(id: string) {
   const current = () => running.get(id) === controller;
 
   try {
-    setWork(id, { activity: `Reading ${jurisdiction.name}'s permit pages` });
+    setWork(id, "working");
     await researchFor(id);
     if (!current()) return;
     const project = find(id)!;
@@ -285,7 +324,7 @@ export async function takeTurn(id: string) {
     let replied = false;
     await postStream<TurnEvent>("/api/chat", turn, controller.signal, (event) => {
       if (!current()) return;
-      if (event.type === "activity") setWork(id, { activity: event.text });
+      if (event.type === "activity") showActivity(id, event.activity);
       if (event.type === "pages") {
         update(id, ({ research }) => ({
           research: research && { ...research, pages: [...research.pages, ...event.pages].slice(0, 40) },
@@ -296,18 +335,41 @@ export async function takeTurn(id: string) {
       if (event.type === "error") throw new Error(event.error);
       if (event.type === "reply") {
         replied = true;
-        update(id, (p) => ({ messages: [...p.messages, event.message] }));
+        update(id, (p) => ({ messages: [...p.messages, fillAddress(event.message, p.address.label)] }));
       }
     });
     if (!current()) return;
     if (!replied) throw new Error("The reply was cut off. Try it again.");
     setWork(id, undefined);
+    setActivities(id, []);
   } catch (error) {
-    if (current()) setWork(id, { error: messageOf(error) });
+    if (!current()) return;
+    setWork(id, { error: messageOf(error) });
+    setActivities(id, []);
   } finally {
     if (current()) running.delete(id);
   }
 }
+
+function fillAddress(message: AgentMessage, address: string): AgentMessage {
+  if (!message.email) return message;
+  const fill = (text: string) => text.replaceAll("{address}", address);
+  return { ...message, email: { ...message.email, subject: fill(message.email.subject), body: fill(message.email.body) } };
+}
+
+/** Keeps the homeowner's edits, which the agent also sees on its next turn. */
+export function saveEmail(id: string, index: number, email: Email) {
+  update(id, (p) => ({ messages: p.messages.map((m, i) => (i === index && m.role === "agent" ? { ...m, email } : m)) }));
+}
+
+/** The agent can always help, whatever the step. Also covers plans saved before steps had buttons. */
+export const helpWith = (step: Step): StepAction => ({
+  kind: "ask",
+  label: "Help me with this",
+  target: `Help me with this step: ${step.text}`,
+});
+
+export const togglePlan = () => set({ planOpen: !state.planOpen });
 
 export function toggleStep(id: string, index: number) {
   update(id, (p) => ({ steps: p.steps.map((s, i) => (i === index ? { ...s, done: !s.done } : s)) }));
@@ -326,7 +388,7 @@ export type Status = { label: string; tone: "working" | "waiting" | "ready" };
 
 export function statusOf(project: Project, work: Work | undefined): Status {
   const done = project.steps.filter((s) => s.done).length;
-  if (work && "activity" in work) return { label: "Working", tone: "working" };
+  if (work === "working") return { label: "Working", tone: "working" };
   if (!project.report) return { label: "Needs your answer", tone: "waiting" };
   if (done && done === project.steps.length) return { label: "All steps done", tone: "ready" };
   return { label: done ? `${done} of ${project.steps.length} done` : "Plan ready", tone: "ready" };

@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { Red_Hat_Display, Red_Hat_Text } from "next/font/google";
-import Image from "next/image";
+import { Hanken_Grotesk } from "next/font/google";
 import { Suspense } from "react";
-import framedHouse from "@/assets/framed-house.jpg";
 import "./globals.css";
-import { Rail } from "./rail";
+import { Sidebar } from "./sidebar";
 
-const display = Red_Hat_Display({ variable: "--font-red-hat-display", subsets: ["latin"] });
-const text = Red_Hat_Text({ variable: "--font-red-hat-text", subsets: ["latin"] });
+const text = Hanken_Grotesk({ variable: "--font-hanken-grotesk", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "Permit Path ATL",
@@ -17,26 +14,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${text.variable}`}>
-      <body className="flex h-dvh flex-col-reverse bg-black sm:flex-row">
-        <Suspense fallback={<div className="h-14 shrink-0 sm:h-auto sm:w-18" />}>
-          <Rail />
+    <html lang="en" className={text.variable}>
+      <body className="flex h-dvh flex-col bg-white md:flex-row">
+        <Suspense fallback={<div className="h-14 shrink-0 border-b border-line bg-canvas md:h-auto md:w-60 md:border-r md:border-b-0" />}>
+          <Sidebar />
         </Suspense>
-        <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden bg-shade sm:rounded-l-3xl">
-          {/* Photo by Orhan Pergel on Unsplash: https://unsplash.com/photos/NOrAipWq9j8 */}
-          <Image
-            src={framedHouse}
-            alt=""
-            fill
-            preload
-            placeholder="blur"
-            sizes="100vw"
-            className="-z-20 object-cover object-[35%_100%]"
-          />
-          {/* Dusk at the top, so white headings stay readable on the pale sky. */}
-          <div className="absolute inset-0 -z-10 bg-linear-to-b from-[#3d2436]/85 via-[#5a2f3c]/45 to-transparent" />
-          {children}
-        </div>
+        <div className="min-h-0 min-w-0 flex-1">{children}</div>
       </body>
     </html>
   );

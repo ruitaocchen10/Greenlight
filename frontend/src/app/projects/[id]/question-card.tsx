@@ -5,7 +5,7 @@ import { Source } from "../../source";
 export function QuestionCard({ questions, onAnswer }: { questions: Question[]; onAnswer: (text: string) => void }) {
   return (
     <form
-      className="mt-4 space-y-6 rounded-2xl border border-line bg-white p-5"
+      className="mt-4 space-y-6 rounded-xl border border-line bg-white p-5"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -22,13 +22,13 @@ export function QuestionCard({ questions, onAnswer }: { questions: Question[]; o
         );
         return q.options.length ? (
           <fieldset key={i}>
-            <legend className="mb-2 font-semibold">{q.question}</legend>
+            <legend className="mb-2 font-medium">{q.question}</legend>
             {why}
             <div className="flex flex-wrap gap-2">
               {[...q.options, "Not sure"].map((option) => (
                 <label
                   key={option}
-                  className="cursor-pointer rounded-full border border-ink/40 px-4 py-1.5 hover:border-ink has-checked:border-sunset has-checked:bg-sunset has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-sunset"
+                  className="cursor-pointer rounded-full border border-muted/60 px-4 py-1.5 hover:border-ink has-checked:border-accent has-checked:bg-tint has-checked:text-accent-deep has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
                 >
                   <input type="radio" name={`q${i}`} value={option} className="sr-only" />
                   {option}
@@ -38,7 +38,7 @@ export function QuestionCard({ questions, onAnswer }: { questions: Question[]; o
           </fieldset>
         ) : (
           <div key={i}>
-            <label htmlFor={`q${i}`} className="mb-2 block font-semibold">
+            <label htmlFor={`q${i}`} className="mb-2 block font-medium">
               {q.question}
             </label>
             {why}
@@ -48,13 +48,13 @@ export function QuestionCard({ questions, onAnswer }: { questions: Question[]; o
               maxLength={300}
               autoComplete="off"
               placeholder={q.placeholder && `For example, ${q.placeholder}`}
-              className="w-full max-w-sm rounded-xl border border-ink/40 bg-white px-4 py-2 placeholder:text-muted"
+              className="w-full max-w-sm rounded-md border border-muted/60 bg-white px-4 py-2 placeholder:text-muted"
             />
           </div>
         );
       })}
       <div className="flex items-center gap-5">
-        <button className="rounded-full bg-sunset px-6 py-2 font-semibold text-white hover:bg-sunset-deep">
+        <button className="rounded-full bg-accent px-5 py-2 font-medium text-white hover:bg-accent-deep">
           Send answers
         </button>
         <button

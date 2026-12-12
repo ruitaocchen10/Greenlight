@@ -8,9 +8,11 @@ export async function askClaude<T extends z.ZodType>(options: {
   system: string;
   prompt: string;
   effort: "low" | "medium" | "high";
+  /** Called with the JSON written so far, each time more arrives. */
+  onText?: (soFar: string) => void;
 }): Promise<z.infer<T>> {
   const client = new Anthropic();
-  const response = await client.beta.messages.parse({
+  const stream = client.beta.messages.stream({
     model: "claude-opus-5-5",
     max_tokens: 16_000,
     betas: ["server-side-fallback-2026-07-01"],
@@ -19,6 +21,9 @@ export async function askClaude<T extends z.ZodType>(options: {
     messages: [{ role: "user", content: options.prompt }],
     output_config: { effort: options.effort, format: betaZodOutputFormat(options.schema) },
   });
+  const { onText } = options;
+  if (onText) stream.on("text", (_, soFar) => onText(soFar));
+  const response = await stream.finalMessage();
   if (!response.parsed_output) {
     throw new Error(`Claude returned no usable answer (stop reason: ${response.stop_reason})`);
   }
